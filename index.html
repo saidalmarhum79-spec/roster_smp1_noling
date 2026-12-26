@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Roster Digital — SMP Negeri 1 Noling (2026/2027)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css" />
+  <!-- SheetJS untuk fitur Import Excel (.xlsx) opsional -->
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js" defer></script>
+</head>
+<body>
+  <!-- HEADER -->
+  <header class="app-header">
+    <div class="header-inner">
+      <div class="brand">
+        <div class="brand-icon">N1</div>
+        <div>
+          <h1>Roster Digital SMP Negeri 1 Noling</h1>
+          <p>Kabupaten Luwu • Semester Ganjil Tahun Pelajaran 2026 / 2027</p>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <div class="live-pill" id="liveClockPill" title="Waktu Indonesia Tengah (WITA)">
+          <span class="live-dot"></span>
+          <span id="liveClockText">Memuat jam WITA...</span>
+        </div>
+
+        <select id="revisionSelect" class="select-header" title="Pilih Revisi Sheet"></select>
+
+        <button class="btn btn-sync" id="btnOpenSync">
+          ⚡ Sinkronisasi Sheets
+        </button>
+        <button class="btn btn-ghost-light" id="btnPrint">
+          🖨️ Cetak
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- KOP SURAT KHUSUS CETAK -->
+    <div class="print-only print-kop">
+      <h2>PEMERINTAH KABUPATEN LUWU — DINAS PENDIDIKAN</h2>
+      <h3>SMP NEGERI 1 NOLING</h3>
+      <p>E-mail: smpn1noling@gmail.com</p>
+      <p style="font-weight:700; margin-top:6px;" id="printSubtitle">JADWAL PELAJARAN SEMESTER GANJIL TAHUN PELAJARAN 2026 / 2027</p>
+    </div>
+
+    <!-- STATUS BAR -->
+    <div class="status-bar">
+      <div class="status-left">
+        <span class="badge badge-success" id="syncStatusBadge">● Data Lokal Siap (3 Revisi)</span>
+        <span id="syncStatusDetail" style="color: var(--text-muted);">
+          Terhubung ke template <strong>REVISI (3) NOVEMBER 2026</strong>. Klik <strong>Sinkronisasi Sheets</strong> untuk koneksi live lifetime.
+        </span>
+      </div>
+      <div style="display:flex; gap:8px; align-items:center;">
+        <button class="btn btn-outline btn-sm" id="btnSyncNow" style="display:none;">🔄 Refresh Sekarang</button>
+        <span class="badge badge-info" id="activePeriodBadge">Memeriksa jam pelajaran...</span>
+      </div>
+    </div>
+
+    <!-- NAVIGATION TABS -->
+    <nav class="nav-tabs" id="navTabs">
+      <button class="tab-btn active" data-tab="master">📅 Matriks Lengkap</button>
+      <button class="tab-btn" data-tab="class">🏫 Per Kelas</button>
+      <button class="tab-btn" data-tab="teacher">👨‍🏫 Per Guru</button>
+      <button class="tab-btn" data-tab="today">⏰ Jadwal Hari Ini</button>
+      <button class="tab-btn" data-tab="rekap">📊 Rekap & Cek Bentrok <span class="tab-count" id="conflictCountBadge">0</span></button>
+      <button class="tab-btn" data-tab="info">ℹ️ Info Sekolah</button>
+    </nav>
+
+    <!-- VIEW CONTENT -->
+    <div id="viewRoot"></div>
+
+    <!-- TANDA TANGAN KHUSUS CETAK -->
+    <div class="print-only print-sign">
+      <div>
+        <p>Mengetahui,</p>
+        <p>Kepala Sekolah,</p>
+        <br /><br /><br />
+        <p style="font-weight:700; text-decoration:underline;">Arifin Nibebisalira, SE., M.Si</p>
+        <p>NIP 197403122006041014</p>
+      </div>
+      <div>
+        <p>Noling, 13 Juli 2026</p>
+        <p>Wakil Kurikulum,</p>
+        <br /><br /><br />
+        <p style="font-weight:700; text-decoration:underline;">Suparman, S.Sos., MM</p>
+        <p>NIP 197003022008011016</p>
+      </div>
+    </div>
+  </main>
+
+  <!-- MODAL: EDIT SEL JADWAL -->
+  <div class="modal-backdrop" id="editModal">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 id="editModalTitle">Edit Jadwal</h3>
+        <button class="modal-close" data-close="editModal">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div id="editCellMeta" class="alert-box alert-info"></div>
+        <div id="editConflictWarn" class="alert-box alert-danger" style="display:none;"></div>
+
+        <div class="form-group">
+          <label for="editSubjectSelect">Mata Pelajaran</label>
+          <select id="editSubjectSelect" class="select"></select>
+        </div>
+
+        <div class="form-group">
+          <label for="editTeacherSelect">Guru Pengampu</label>
+          <select id="editTeacherSelect" class="select"></select>
+        </div>
+
+        <div class="form-group">
+          <label>Kode Hasil</label>
+          <input type="text" id="editCodePreview" class="input" readonly style="font-weight:700; background:#f8fafc;" />
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-outline" id="btnClearCell">Kosongkan Sel</button>
+        <button class="btn btn-outline" data-close="editModal">Batal</button>
+        <button class="btn btn-primary" id="btnSaveCell">Simpan Perubahan</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: PENGATURAN SINKRONISASI LIFETIME GOOGLE SHEETS -->
+  <div class="modal-backdrop" id="syncModal">
+    <div class="modal modal-lg">
+      <div class="modal-header">
+        <h3>⚡ Sinkronisasi Lifetime Google Sheets</h3>
+        <button class="modal-close" data-close="syncModal">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="sync-tabs">
+          <button class="sync-tab active" data-synctab="apps_script">1. Apps Script (2-Arah Lifetime ★)</button>
+          <button class="sync-tab" data-synctab="gviz">2. Google Sheets Publik (1-Arah)</button>
+          <button class="sync-tab" data-synctab="excel">3. Import File Excel (.xlsx)</button>
+        </div>
+
+        <!-- TAB 1: APPS SCRIPT -->
+        <div id="syncPanel_apps_script">
+          <div class="alert-box alert-success">
+            <strong>Direkomendasikan (Gratis Selamanya & 2-Arah):</strong> Bisa membaca perubahan dari Google Sheets secara otomatis <em>sekaligus</em> menyimpan editan dari aplikasi ini langsung ke Google Sheets, meskipun file tetap <strong>Privat</strong>!
+          </div>
+
+          <div class="form-group">
+            <label for="inputAppsScriptUrl">URL Web App Google Apps Script</label>
+            <input type="url" id="inputAppsScriptUrl" class="input" placeholder="https://script.google.com/macros/s/AKfycb.../exec" />
+          </div>
+
+          <div style="display:grid; grid-template-columns: 1fr 1fr; gap:12px;">
+            <div class="form-group">
+              <label for="inputAppsScriptSheet">Nama Tab Sheet (kosongkan = tab terbaru)</label>
+              <input type="text" id="inputAppsScriptSheet" class="input" placeholder=" REVISI (3) NOVEMBER 2026" />
+            </div>
+            <div class="form-group">
+              <label for="inputAutoRefresh">Auto-Refresh Otomatis (menit)</label>
+              <select id="inputAutoRefresh" class="select">
+                <option value="0">Manual saja</option>
+                <option value="1">Setiap 1 menit</option>
+                <option value="5" selected>Setiap 5 menit</option>
+                <option value="15">Setiap 15 menit</option>
+                <option value="30">Setiap 30 menit</option>
+              </select>
+            </div>
+          </div>
+
+          <div style="display:flex; gap:10px; margin-bottom:16px;">
+            <button class="btn btn-primary" id="btnTestAppsScript">⚡ Hubungkan & Sinkronkan</button>
+            <button class="btn btn-outline" id="btnCopyGasCode">📋 Salin Kode Code.gs</button>
+          </div>
+
+          <details>
+            <summary style="cursor:pointer; font-weight:700; font-size:13px; color:var(--primary); margin-bottom:8px;">
+              📖 Lihat Panduan Pemasangan 1x (Berlaku Lifetime)
+            </summary>
+            <ol class="steps-list">
+              <li>Buka file roster Anda di Google Drive. Jika masih berformat <code>.xlsx</code>, klik <strong>File → Simpan sebagai Google Spreadsheet</strong>.</li>
+              <li>Di Google Spreadsheet baru tersebut, buka menu <strong>Ekstensi (Extensions) → Apps Script</strong>.</li>
+              <li>Klik tombol <strong>Salin Kode Code.gs</strong> di atas, hapus kode lama di Apps Script, lalu tempel (paste).</li>
+              <li>Klik <strong>Terapkan (Deploy) → Deployment baru</strong> → pilih jenis <strong>Aplikasi web</strong>.</li>
+              <li>Atur <em>Jalankan sebagai</em> = <strong>Saya</strong>, dan <em>Yang memiliki akses</em> = <strong>Siapa saja (Anyone)</strong> → klik <strong>Terapkan</strong>.</li>
+              <li>Salin <strong>URL Aplikasi Web</strong> yang muncul, lalu tempel di kolom atas dan klik <strong>Hubungkan & Sinkronkan</strong>!</li>
+            </ol>
+          </details>
+        </div>
+
+        <!-- TAB 2: PUBLIC GVIZ -->
+        <div id="syncPanel_gviz" style="display:none;">
+          <div class="alert-box alert-info">
+            <strong>Mode Cepat 1-Arah (Read-Only):</strong> Tanpa perlu Apps Script. Cukup pastikan file sudah disimpan sebagai <strong>Google Spreadsheet</strong> (bukan .xlsx) dan akses Share = <strong>Anyone with the link → Viewer</strong>.
+          </div>
+
+          <div class="form-group">
+            <label for="inputGvizUrl">URL atau ID Google Sheets</label>
+            <input type="text" id="inputGvizUrl" class="input" placeholder="https://docs.google.com/spreadsheets/d/..." />
+          </div>
+
+          <div class="form-group">
+            <label for="inputGvizSheet">Nama Tab Sheet</label>
+            <input type="text" id="inputGvizSheet" class="input" placeholder=" REVISI (3) NOVEMBER 2026" />
+          </div>
+
+          <button class="btn btn-primary" id="btnTestGviz">🔄 Tarik Data dari Google Sheets Publik</button>
+        </div>
+
+        <!-- TAB 3: IMPORT EXCEL -->
+        <div id="syncPanel_excel" style="display:none;">
+          <div class="alert-box alert-info">
+            Punya revisi file Excel (<code>.xlsx</code>) terbaru di komputer? Upload langsung di sini untuk memperbarui semua tab jadwal secara instan.
+          </div>
+          <div class="form-group">
+            <label for="inputExcelFile">Pilih File Excel (.xlsx)</label>
+            <input type="file" id="inputExcelFile" accept=".xlsx,.xls" class="input" />
+          </div>
+          <hr style="border:none; border-top:1px solid var(--border); margin:16px 0;" />
+          <button class="btn btn-danger btn-sm" id="btnResetLocal">♻️ Reset ke Data Bawaan Asli</button>
+        </div>
+
+        <div id="syncFeedback" style="margin-top:14px;"></div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-outline" data-close="syncModal">Tutup</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST -->
+  <div class="toast" id="toast"></div>
+
+  <script src="data.js"></script>
+  <script src="sync.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
